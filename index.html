@@ -262,7 +262,14 @@
   <section class="card" id="historyCard">
     <h2 class="t">Ma journée</h2>
     <ul class="list" id="todayList"></ul>
-    <p class="note">1 morceau de sucre ≈ 4 g. Repère OMS : idéalement moins de 25 g de sucres ajoutés par jour pour un adulte (6 morceaux), 50 g maximum.</p>
+    <p class="verdict" id="dayLimit" style="margin:12px 0 0;color:var(--green)"></p>
+    <p class="note">1 morceau de sucre ≈ 4 g. Repère OMS : idéalement moins de 25 g de sucres ajoutés par jour pour un adulte (6 morceaux), 50 g maximum. Moins pour les enfants.</p>
+  </section>
+
+  <section class="card" id="disclaimer" style="--c: var(--white)">
+    <h2 class="t" style="font-size:1.2rem;color:var(--white)">⚠️ À savoir</h2>
+    <p class="note" style="color:var(--white);font-size:.85rem;margin-top:0">Suka donne des <b>repères indicatifs</b> pour mieux comprendre le sucre de ce que tu manges. Les chiffres peuvent varier selon la marque ou la recette (les plats maison du fenua sont des estimations). Suka <b>ne remplace pas l'avis d'un médecin, d'un diététicien ou d'un pharmacien</b>, en particulier en cas de diabète.</p>
+    <p class="note">Sources : Open Food Facts, tables nutritionnelles Ciqual (Anses), recommandations de l'OMS sur les sucres.</p>
   </section>
 </main>
 
@@ -393,6 +400,10 @@ function qtyNow() {
   if (p.qty != null) return p.qty;
   return Math.max(0, parseFloat(document.getElementById("customQty").value) || 0);
 }
+function countedGrams(r, qty) {
+  if (r.natural) return 0;
+  return (r.added != null ? r.added : r.per100) * qty / 100;
+}
 function render() {
   const r = current;
   document.querySelectorAll("#portionChips .chip").forEach((c, i) => c.setAttribute("aria-pressed", i === r.sel));
@@ -401,16 +412,25 @@ function render() {
   document.getElementById("rCubes").textContent = fmt(cubes, cubes < 10 ? 1 : 0);
   document.getElementById("rGrams").textContent = `${fmt(grams)} g`;
   drawCubes(document.getElementById("rCubeViz"), cubes);
-  const pct = grams / IDEAL * 100, m = document.getElementById("rMeter");
+  // Le repère OMS (25 g/jour) concerne les sucres AJOUTÉS, pas les sucres naturels des fruits entiers, du lait ou des féculents.
+  const counted = countedGrams(r, qtyNow());
+  const pct = counted / IDEAL * 100, m = document.getElementById("rMeter");
   m.style.width = Math.min(100, pct) + "%";
-  const col = grams < IDEAL * .2 ? "var(--ok)" : grams < IDEAL * .6 ? "var(--mid)" : "var(--bad)";
+  const col = counted < IDEAL * .2 ? "var(--ok)" : counted < IDEAL * .6 ? "var(--mid)" : "var(--bad)";
   m.style.background = col;
   document.getElementById("result").style.setProperty("--c", col);
   const v = document.getElementById("rVerdict");
   v.style.color = col;
-  v.textContent = grams >= IDEAL ? `Plus que tout le repère d'une journée (${Math.round(pct)} %)`
-    : `${Math.round(pct)} % du repère quotidien (25 g)`;
-  document.getElementById("rNote").textContent = r.note || "";
+  let extra = "";
+  if (r.natural) {
+    v.textContent = "Sucres naturels : ils ne comptent pas dans le repère OMS 👍";
+  } else {
+    const what = r.added != null ? `${fmt(counted)} g de sucres ajoutés : ` : "";
+    v.textContent = what + (counted >= IDEAL ? `plus que tout le repère d'une journée (${Math.round(pct)} %)`
+      : `${Math.round(pct)} % du repère quotidien (25 g de sucres ajoutés)`).replace(/^./, c => what ? c : c.toUpperCase());
+    if (r.added == null && !r.free) extra = "Le chiffre compte tout le sucre, y compris les sucres naturels éventuels (fruit, lait) : la part « à limiter » peut être plus basse. ";
+  }
+  document.getElementById("rNote").textContent = extra + (r.note || "");
 }
 function drawCubes(el, cubes) {
   el.innerHTML = "";
@@ -499,6 +519,7 @@ async function lookup(code) {
     name: p.product_name_fr || p.product_name || "Produit " + code,
     meta: [p.brands, p.quantity].filter(Boolean).join(" · "),
     img: p.image_front_small_url, per100: +s, unit, portions, sel: portions.length - 1,
+    added: added != null && added >= 0 && added <= +s ? +added : null,
     note: (added != null ? `Dont environ ${fmt(added)} g de sucres ajoutés pour 100 ${unit}. ` : "") + "Source : Open Food Facts.",
   });
 }
@@ -537,6 +558,17 @@ document.getElementById("labelGo").onclick = () => {
 
 // --- Sans emballage ---
 const fl = document.getElementById("foodList");
+// Aliments dont le sucre est naturel (fruit entier, lait nature, légumes, féculents) : hors repère OMS des sucres ajoutés.
+// Les jus, compotes, sirops et plats sucrés comptent, eux.
+const NATURAL = new Set([
+  "Purée de pommes de terre maison", "Purée en flocons (préparée au lait)", "Maïs doux en conserve",
+  "Petits pois-carottes (conserve)", "Lait entier", "Yaourt nature", "Riz cuit", "Pâtes cuites", "Eau de coco",
+  "Banane", "Pomme", "Mangue", "Ananas", "Papaye", "Pastèque", "Raisin", "Patate douce cuite",
+  "Poisson cru au lait de coco", "Uru (fruit à pain) cuit", "Fe'i (banane plantain) cuit", "Taro cuit",
+  "Ufi (igname) cuit", "Pota au lait de coco", "Lait de coco", "Noix de coco (chair fraîche)",
+  "Pamplemousse tahitien", "Corossol (tapo'u)", "Ramboutan", "Litchi", "Pomme-cythère (vi tahiti)",
+  "Carambole", "Fruit de la passion",
+]);
 function listFoods(q = "") {
   const n = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   fl.innerHTML = "";
@@ -546,7 +578,7 @@ function listFoods(q = "") {
     const li = document.createElement("li");
     li.innerHTML = `<span></span><span class="g">${fmt(s * portion / 100 / CUBE_G)} <i class="mini" title="morceaux de sucre"></i> / ${portion} ${unit}</span>`;
     li.firstChild.textContent = (fenua ? "🌺 " : "") + name;
-    li.onclick = () => showResult({ name, meta: "Valeur moyenne", per100: s, unit,
+    li.onclick = () => showResult({ name, meta: "Valeur moyenne", per100: s, unit, natural: NATURAL.has(name), free: !NATURAL.has(name),
       portions: [{ label: `100 ${unit}`, qty: 100 }, { label: `Portion type (${portion} ${unit})`, qty: portion }], sel: 1,
       note: "Moyenne indicative : la recette ou la marque peut changer le résultat." });
     fl.appendChild(li);
@@ -562,16 +594,21 @@ function loadDay() { try { const d = JSON.parse(localStorage.getItem(KEY)); retu
 function saveDay(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {} }
 function renderDay() {
   const d = loadDay(), g = d.items.reduce((a, i) => a + i.g, 0), c = g / CUBE_G;
+  const lim = d.items.reduce((a, i) => a + (i.c != null ? i.c : i.g), 0); // sucres « à limiter »
   document.getElementById("todayTotal").textContent = `${fmt(c)} morceau${c >= 2 ? "x" : ""} · ${fmt(g, 0)} g`;
+  document.getElementById("todayTotal").title = `Dont ${fmt(lim, 0)} g de sucres à limiter (repère : 25 g)`;
   const m = document.getElementById("todayMeter");
-  m.style.width = Math.min(100, g / MAX * 100) + "%";
-  m.style.background = g < IDEAL * .6 ? "var(--ok)" : g < IDEAL ? "var(--mid)" : "var(--bad)";
+  m.style.width = Math.min(100, lim / MAX * 100) + "%";
+  m.style.background = lim < IDEAL * .6 ? "var(--ok)" : lim < IDEAL ? "var(--mid)" : "var(--bad)";
+  document.getElementById("dayLimit").textContent = d.items.length
+    ? `Sucres à limiter aujourd'hui : ${fmt(lim, 0)} g sur 25 g conseillés (les sucres naturels des fruits entiers et du lait ne comptent pas).`
+    : "";
   const ul = document.getElementById("todayList");
   ul.innerHTML = d.items.length ? "" : '<li class="empty">Rien pour l\'instant.</li>';
   d.items.forEach(i => { const li = document.createElement("li"); li.innerHTML = `<span></span><span class="g">${fmt(i.g / CUBE_G)} <i class="mini" title="morceaux de sucre"></i></span>`; li.firstChild.textContent = i.name; ul.appendChild(li); });
 }
 document.getElementById("addToday").onclick = () => {
-  const d = loadDay(); d.items.push({ name: current.name, g: current.per100 * qtyNow() / 100 }); saveDay(d); renderDay();
+  const d = loadDay(); d.items.push({ name: current.name, g: current.per100 * qtyNow() / 100, c: countedGrams(current, qtyNow()) }); saveDay(d); renderDay();
 };
 document.getElementById("resetToday").onclick = () => { saveDay({ date: today(), items: [] }); renderDay(); };
 renderDay();
