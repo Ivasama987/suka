@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1336f0">
+<meta name="theme-color" content="#00a6a6">
 <meta name="description" content="Suka : combien de sucre dans ce que tu manges ? Scanne, photographie ou cherche un aliment.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -17,16 +17,17 @@
 <style>
   :root {
     color-scheme: dark;
-    --blue: #1336f0;        /* fond bleu électrique */
-    --green: #39f03a;       /* vert fluo */
-    --yellow: #ffe81f;      /* jaune */
-    --orange: #ff4d24;      /* orange vif */
-    --black: #0b0b0b;
-    --panel: #161616;
+    /* Palette « Lagon fluo » */
+    --blue: #00a6a6;        /* fond turquoise lagon */
+    --green: #d9ff3f;       /* citron vert fluo */
+    --yellow: #ffffff;      /* blanc */
+    --orange: #ff2e93;      /* fuchsia */
+    --black: #06302f;       /* bleu-vert profond */
+    --panel: #0b4241;
     --white: #ffffff;
-    --muted: #b9b9b9;
-    --line: #2b2b2b;
-    --ok: #39f03a; --mid: #ffe81f; --bad: #ff4d24;
+    --muted: #a9cfcc;
+    --line: #155b59;
+    --ok: #d9ff3f; --mid: #ffe81f; --bad: #ff2e93;
     --cube: #ffffff; --cube-side: #e9dfcc; --cube-edge: #bfae8c;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -130,12 +131,19 @@
   #tab-food input::placeholder { color: #666; }
   #tab-food .note { color: var(--black); }
   #tab-food .list li { --k: var(--green); }
-  #tab-food .list li:nth-child(4n+2) { --k: var(--yellow); }
-  #tab-food .list li:nth-child(4n+3) { --k: var(--white); }
+  #tab-food .list li:nth-child(4n+2) { --k: var(--white); }
+  #tab-food .list li:nth-child(4n+3) { --k: var(--black); color: var(--white); }
   #tab-food .list li:nth-child(4n+4) { --k: var(--blue); color: var(--white); }
+  #tab-food .list li:nth-child(4n+3) .g, #tab-food .list li:nth-child(4n+4) .g { color: var(--green); }
+  /* Lagon fluo : titre blanc, sous-titre citron vert */
+  .brand { color: var(--white); }
+  .tagline { color: var(--green); }
+  .spark { color: var(--green); }
+  .card h2.t, .today b { color: var(--green); }
+  .list li:nth-child(4n+3) { color: var(--white); }
   /* Champ « tape le code-barres » : fond jaune */
   #codeInput { background: var(--yellow); color: var(--black); border-color: var(--yellow); font-weight: 600; }
-  #codeInput::placeholder { color: #5a5000; }
+  #codeInput::placeholder { color: #1d5d5b; }
   .status { color: var(--white); font-size: .9rem; margin: 10px 0 0; min-height: 1.2em; }
   .status a { color: var(--c); font-weight: 700; }
 
@@ -162,13 +170,13 @@
       <path d="M32 30 54 18v26L32 58z" fill="#e9dfcc"/>
       <path d="M32 30 10 18v26l22 14z" fill="#f6efe2"/>
       <path d="M32 6 54 18 32 30 10 18z" fill="#fff"/>
-      <g transform="translate(32 18)" fill="#ff4d24">
+      <g transform="translate(32 18)" fill="#ff2e93">
         <ellipse rx="3.2" ry="6" transform="rotate(0) translate(0 -5)"/>
         <ellipse rx="3.2" ry="6" transform="rotate(72) translate(0 -5)"/>
         <ellipse rx="3.2" ry="6" transform="rotate(144) translate(0 -5)"/>
         <ellipse rx="3.2" ry="6" transform="rotate(216) translate(0 -5)"/>
         <ellipse rx="3.2" ry="6" transform="rotate(288) translate(0 -5)"/>
-        <circle r="2.2" fill="#ffe81f"/>
+        <circle r="2.2" fill="#d9ff3f"/>
       </g>
     </svg>
     <div>
