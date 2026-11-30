@@ -141,6 +141,12 @@
   .spark { color: var(--green); }
   .card h2.t, .today b { color: var(--green); }
   .list li:nth-child(4n+3) { color: var(--white); }
+  /* Produit introuvable */
+  .nf { margin-top: 14px; padding: 14px; border-radius: 18px; background: var(--panel); border: 2px dashed var(--orange); }
+  .nf-t { margin: 0 0 4px; font-family: "Lilita One", Poppins, sans-serif; font-size: 1.25rem; color: var(--white); }
+  .nf-p { margin: 0 0 12px; font-size: .9rem; color: var(--muted); }
+  .nf-p b { color: var(--white); }
+  .nf-help { display: block; text-align: center; margin-top: 10px; font-size: .78rem; color: var(--muted); }
   /* Champ « tape le code-barres » : fond jaune */
   #codeInput { background: var(--yellow); color: var(--black); border-color: var(--yellow); font-weight: 600; }
   #codeInput::placeholder { color: #1d5d5b; }
@@ -203,6 +209,12 @@
       <button class="btn" style="width:auto;padding:0 18px" id="codeGo">OK</button>
     </div>
     <p class="status" id="scanStatus"></p>
+    <div id="notFound" class="nf hidden" aria-live="polite">
+      <p class="nf-t">🤔 <span id="nfTitle">Ce produit n’est pas encore connu</span></p>
+      <p class="nf-p">Pas de souci : prends en photo son <b>tableau nutritionnel</b>, Suka lit le sucre pour toi.</p>
+      <button class="btn" id="nfPhoto" style="background:var(--orange);color:var(--white)">📸 Photographier l’étiquette</button>
+      <a id="nfHelp" class="nf-help" target="_blank" rel="noopener">Aider à ajouter ce produit à la base (facultatif)</a>
+    </div>
   </section>
 
   <!-- Étiquette -->
@@ -445,7 +457,23 @@ document.getElementById("codeGo").onclick = () => {
 };
 
 // --- Open Food Facts ---
+let pending = null; // produit introuvable en attente de la photo d'étiquette
+const nf = document.getElementById("notFound");
+function showNotFound(code, name) {
+  st.textContent = "";
+  pending = { code, name };
+  document.getElementById("nfTitle").textContent = name ? `${name} : sucre pas encore renseigné` : "Ce produit n’est pas encore connu";
+  document.getElementById("nfHelp").href = `https://world.openfoodfacts.org/cgi/product.pl?type=add&code=${encodeURIComponent(code)}`;
+  nf.classList.remove("hidden");
+}
+document.getElementById("nfPhoto").onclick = () => {
+  document.querySelector('.tabs button[data-tab="label"]').click();
+  ls.textContent = "Prends en photo le tableau nutritionnel du produit.";
+  document.getElementById("labelFile").click();
+};
 async function lookup(code) {
+  nf.classList.add("hidden");
+  pending = null;
   st.textContent = `Recherche du produit ${code}…`;
   const fields = "product_name,product_name_fr,brands,quantity,product_quantity,product_quantity_unit,serving_size,serving_quantity,nutriments,image_front_small_url";
   let data = null;
@@ -459,9 +487,8 @@ async function lookup(code) {
   if (!data) { st.textContent = "Pas de réponse de la base (réseau ?). Réessaie, ou photographie l'étiquette."; return; }
   const p = data.product;
   const s = p && p.nutriments && p.nutriments.sugars_100g;
-  const addLink = ` <a href="https://world.openfoodfacts.org/cgi/product.pl?type=add&code=${code}" target="_blank" rel="noopener">Ajoute-le à Open Food Facts</a> pour que tout le fenua en profite.`;
-  if (data.status !== 1 || p == null) { st.innerHTML = "Produit inconnu de la base. Photographie son étiquette (onglet Étiquette)." + addLink; return; }
-  if (s == null) { st.innerHTML = "Produit trouvé, mais sans valeur de sucres. Photographie son étiquette." + addLink; return; }
+  if (data.status !== 1 || p == null) { showNotFound(code, null); return; }
+  if (s == null) { showNotFound(code, p.product_name_fr || p.product_name || null); return; }
   st.textContent = "";
   const unit = /ml|cl|l$/i.test(p.product_quantity_unit || p.quantity || "") ? "ml" : "g";
   const portions = [{ label: `100 ${unit}`, qty: 100 }];
@@ -503,7 +530,8 @@ function loadScript(src) {
 document.getElementById("labelGo").onclick = () => {
   const v = parseFloat(document.getElementById("labelSugar").value);
   if (!(v >= 0 && v <= 100)) { ls.textContent = "Entre un chiffre entre 0 et 100."; return; }
-  showResult({ name: "Produit photographié", meta: "Valeur lue sur l'étiquette", per100: v, unit: "g",
+  showResult({ name: (pending && (pending.name || "Produit " + pending.code)) || "Produit photographié",
+    meta: "Valeur lue sur l'étiquette", per100: v, unit: "g",
     portions: [{ label: "100 g/ml", qty: 100 }, { label: "Canette 330 ml", qty: 330 }, { label: "Boîte 400 g", qty: 400 }], sel: 0 });
 };
 
